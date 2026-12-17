@@ -118,8 +118,9 @@ function ensureAspectRatio() {
         return;
     }
 
-    if (startingHeight === undefined && startingWidth === undefined) {
-        return;
+    if (startingHeight === undefined || startingWidth === undefined) {
+    return;
+
     }
 
     canvasElement.classList.add("active");
