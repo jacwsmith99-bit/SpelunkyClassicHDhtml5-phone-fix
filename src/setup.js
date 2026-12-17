@@ -141,7 +141,7 @@ function ensureAspectRatio() {
         newWidth = maxWidth;
         newHeight = newWidth / startingAspect;
     }
-
-    canvasElement.style.height = newHeight + "px";
-    canvasElement.style.width = newWidth + "px";
+    
+    canvasElement.style.setProperty("height", newHeight + "px", "important");
+canvasElement.style.setProperty("width", newWidth + "px", "important");
 }
