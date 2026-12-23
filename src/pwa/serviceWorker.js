@@ -1,4 +1,4 @@
-const cacheName = 'SPLCACHE-v1.2.2';
+const cacheName = 'SPLCACHE-v1.2.3-diagnostics';
 
 self.addEventListener("install", (event) => {
     console.log("[Service Worker] Install");
@@ -19,6 +19,7 @@ self.addEventListener("install", (event) => {
                     }
                 }
             }
+            await self.skipWaiting();
         })(),
     );
 });
@@ -32,17 +33,30 @@ self.addEventListener("activate", (e) => {
                         return;
                     }
                     console.warn(`[Service Worker] Cache removed: ${key}`);
-                    return caches.delete(key);
+                    return key.startsWith("SPLCACHE-") ? caches.delete(key) : undefined;
                 }),
             );
-        }),
+        }).then(() => self.clients.claim()),
     );
 });
 
 self.addEventListener("fetch", (event) => {
+    if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
     event.respondWith(
         (async () => {
-            const cachedResponse = await caches.match(event.request,{ignoreMethod:true});
+            const cache = await caches.open(cacheName);
+            const url = new URL(event.request.url);
+            const fresh = event.request.mode === "navigate" || /\/(setup\.js|style\.css|index\.html)$/.test(url.pathname);
+            if (fresh) {
+                try {
+                    const response = await fetch(event.request, {cache: "no-cache"});
+                    if (response.ok) {
+                        await cache.put(event.request, response.clone());
+                        return response;
+                    }
+                } catch (error) { /* Offline: use cached resources below. */ }
+            }
+            const cachedResponse = await cache.match(event.request) || (event.request.mode === "navigate" ? await cache.match(event.request, {ignoreSearch:true}) : undefined);
             if (cachedResponse) {
                 console.log(`[Service Worker] Fetching resource: ${event.request.url}`);
                 return cachedResponse;
