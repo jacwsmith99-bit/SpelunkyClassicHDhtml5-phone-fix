@@ -146,3 +146,89 @@ function ensureAspectRatio() {
     canvasElement.style.setProperty("height", newHeight + "px", "important");
 canvasElement.style.setProperty("width", newWidth + "px", "important");
 }
+
+
+/*
+ * iPhone canvas diagnostics: append ?canvasDebug=1 to the game URL to show
+ * viewport, canvas and display dimensions. No game data or engine changes.
+ * Tap the diagnostic box to copy its current readings.
+ */
+(function installCanvasDiagnostics() {
+    if (new URLSearchParams(window.location.search).get("canvasDebug") !== "1") {
+        return;
+    }
+
+    function start() {
+        if (!document.body) {
+            window.addEventListener("DOMContentLoaded", start, { once: true });
+            return;
+        }
+
+        var panel = document.createElement("pre");
+        panel.id = "canvas-diagnostics";
+        panel.setAttribute("role", "status");
+        panel.title = "Tap to copy canvas readings";
+        Object.assign(panel.style, {
+            position: "fixed",
+            top: "max(8px, env(safe-area-inset-top))",
+            left: "max(8px, env(safe-area-inset-left))",
+            zIndex: "2147483647",
+            maxWidth: "min(76vw, 430px)",
+            maxHeight: "65vh",
+            overflow: "auto",
+            margin: "0",
+            padding: "8px",
+            border: "1px solid #e0c481",
+            borderRadius: "4px",
+            background: "rgba(0, 0, 0, .87)",
+            color: "#fff1bc",
+            font: "11px/1.4 monospace",
+            whiteSpace: "pre-wrap",
+            userSelect: "text",
+            WebkitUserSelect: "text",
+            pointerEvents: "auto"
+        });
+        document.body.appendChild(panel);
+
+        function update() {
+            var canvas = document.getElementById("canvas");
+            var rect = canvas && canvas.getBoundingClientRect();
+            var styles = canvas && window.getComputedStyle(canvas);
+            var vv = window.visualViewport;
+            var data = [
+                "CANVAS DEBUG (tap to copy)",
+                "window: " + innerWidth + " x " + innerHeight,
+                "visualViewport: " + (vv ? vv.width.toFixed(1) + " x " + vv.height.toFixed(1) + " @ " + vv.scale.toFixed(2) : "unavailable"),
+                "screen: " + screen.width + " x " + screen.height,
+                "DPR: " + devicePixelRatio + " | orientation: " + screen.orientation?.type,
+                "standalone: " + (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches),
+                "game target: " + (typeof startingWidth !== "undefined" ? startingWidth : "?") + " x " + (typeof startingHeight !== "undefined" ? startingHeight : "?"),
+                "canvas buffer: " + (canvas ? canvas.width + " x " + canvas.height : "missing"),
+                "canvas CSS: " + (styles ? styles.width + " x " + styles.height : "missing"),
+                "canvas inline: " + (canvas ? (canvas.style.width || "none") + " x " + (canvas.style.height || "none") : "missing"),
+                "canvas rect: " + (rect ? rect.width.toFixed(1) + " x " + rect.height.toFixed(1) : "missing"),
+                "canvas offset: " + (rect ? rect.left.toFixed(1) + ", " + rect.top.toFixed(1) : "missing"),
+                "active class: " + (canvas && canvas.classList.contains("active")),
+                "Tap to copy / screenshot"
+            ];
+            panel.textContent = data.join("\n");
+        }
+
+        panel.addEventListener("click", function() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(panel.textContent).catch(function() {});
+            }
+        });
+        window.addEventListener("resize", update);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener("resize", update);
+        }
+        window.addEventListener("orientationchange", update);
+        document.addEventListener("visibilitychange", update);
+        update();
+        // The GameMaker runner can resize after load, so sample repeatedly.
+        setInterval(update, 500);
+    }
+
+    start();
+})();
